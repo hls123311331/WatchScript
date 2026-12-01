@@ -8,6 +8,8 @@ source /home/myScripts/Config.sh
 sudo kill -9 "$clear_port"
 sleep 2		#производиться очищение порта по PID для того, чтоб не отклонял запрос для Туннеля
 
+
+
 clear
 pgrep -f "WatchScript.sh" | wc -l
 
@@ -33,22 +35,24 @@ echo -e "The scripts running.\n\n"
 		echo "test context" > /mnt/Music/test.txt
 	fi
 
-rsync -v -h -P -e "$P_local_rsync" /mnt/Music/test.txt "$Music_Influx"	#Тестовый файл на проверку отправки файлов
-#scp -P "$P_local_scp" /mnt/Music/test.txt "$Music_Influx"		#Тестовый файл на проверку отправки файлов
+rsync -q -h -P -e "$P_local_rsync" /mnt/Music/test.txt "$Music_Influx" 2>&1 | tee -a ~/"$LOG" && echo -e "$(date '+%Y-%m-%d %H:%M:%S') - Успешно" >> ~/"$LOG" && tail -n 1 ~/"$LOG"
+
+#scp -P "$P_local_scp" /mnt/Music/test.txt "$Music_Influx"			#Тестовый файл на проверку отправки файлов
 
 inotifywait -m -r -e close_write,create,delete --format '%e %w%f' "$Music_Exodus" | while read -r action file;
 do
 	case "$action" in
 		*CLOSE_WRITE*)
-			rsync -v -h -P -e  "$P_local_rsync" "$file" "$Music_Influx"
-			echo -e " \"$file\" is modify in dir == \"$Music_Exodus\".\n\n"
+			rsync -q -h -P -e  "$P_local_rsync" "$file" "$Music_Influx"
+			echo -e "$(date '+%Y-%m-%d %H:%M:%S') \"$file\" is modify in dir == \"$Music_Exodus\".\n\n" 2>&1 | tee -a ~/"$LOG" && tail -n 1 ~/"$LOG"
 		;;
 		*CREATE*)
-			echo " \"$file\" New file in dir == \"$Music_Exodus\"."
+			echo "$(date '+%Y-%m-%d %H:%M:%S') \"$file\" New file in dir == \"$Music_Exodus\"."
 		;;
 		*DELETE*)
 			ssh -p "$P_local_scp" "$Name_And" "rm -f \"$Music_del/$(basename "$file")\""
-        		echo -e " \"$file\" is delete in dir == \"$Music_Exodus\".\n\n"
+        		echo -e " \"$file\" is delete in dir == \"$Music_Exodus\".\n\n" 2>&1 | tee -a ~/"$LOG" && tail -n 1 ~/"$LOG"
         	;;
 	esac
 done
+
